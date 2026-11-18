@@ -127,6 +127,10 @@ class WebRequest(http.Request):
                     self.finish()
                 # Give it the raw query string
                 protocol._raw_query_string = self.query_string
+                # HTTP already resolved TLS and proxy proto. ASGI wants ws/wss.
+                protocol.client_scheme = (
+                    "wss" if self.client_scheme in ("https", "wss") else "ws"
+                )
                 # Port across transport
                 transport, self.transport = self.transport, None
                 if isinstance(transport, ProtocolWrapper):
