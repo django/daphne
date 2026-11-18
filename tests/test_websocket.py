@@ -30,8 +30,9 @@ class TestWebsocket(DaphneTestCase):
                 "raw_path",
                 "query_string",
                 "headers",
+                "scheme",
             },
-            optional_keys={"scheme", "root_path", "client", "server", "subprotocols"},
+            optional_keys={"root_path", "client", "server", "subprotocols"},
             actual_keys=scope.keys(),
         )
         self.assertEqual(scope["asgi"]["version"], "3.0")
@@ -152,6 +153,40 @@ class TestWebsocket(DaphneTestCase):
             self.assert_valid_websocket_scope(scope)
             self.assert_valid_websocket_connect_message(messages[0])
             assert scope["client"] == ["10.1.2.3", 80]
+            assert scope["scheme"] == "ws"
+
+    def test_scope_scheme_is_ws_without_tls(self):
+        """A plain handshake reports the ASGI scheme as ws."""
+        with DaphneTestingInstance() as test_app:
+            test_app.add_send_messages([{"type": "websocket.accept"}])
+            self.websocket_handshake(test_app)
+            scope, messages = test_app.get_received()
+            self.assert_valid_websocket_scope(scope, scheme="ws")
+            self.assert_valid_websocket_connect_message(messages[0])
+
+    def test_x_forwarded_proto_https_is_wss(self):
+        """Trusted X-Forwarded-Proto: https becomes the wss scheme."""
+        headers = [
+            ["X-Forwarded-For", "10.1.2.3"],
+            ["X-Forwarded-Port", "443"],
+            ["X-Forwarded-Proto", "https"],
+        ]
+        with DaphneTestingInstance(xff=True) as test_app:
+            test_app.add_send_messages([{"type": "websocket.accept"}])
+            self.websocket_handshake(test_app, headers=headers)
+            scope, messages = test_app.get_received()
+            self.assert_valid_websocket_scope(scope, scheme="wss")
+            self.assert_valid_websocket_connect_message(messages[0])
+            assert scope["client"] == ["10.1.2.3", 443]
+
+    def test_x_forwarded_proto_ignored_without_proxy_headers(self):
+        """An untrusted forwarded proto header does not change the scheme."""
+        headers = [["X-Forwarded-Proto", "https"]]
+        with DaphneTestingInstance() as test_app:
+            test_app.add_send_messages([{"type": "websocket.accept"}])
+            self.websocket_handshake(test_app, headers=headers)
+            scope, _ = test_app.get_received()
+            self.assertEqual(scope["scheme"], "ws")
 
     @given(
         request_path=http_strategies.http_path(),

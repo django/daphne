@@ -15,6 +15,15 @@ from .utils import parse_x_forwarded_for
 logger = logging.getLogger(__name__)
 
 
+def asgi_websocket_scheme(value, *, secure):
+    """Map a connection or forwarded scheme onto the ASGI websocket values."""
+    if value in ("https", "wss"):
+        return "wss"
+    if value in ("http", "ws"):
+        return "ws"
+    return "wss" if secure else "ws"
+
+
 class WebSocketProtocol(WebSocketServerProtocol):
     """
     Protocol which supports WebSockets and forwards incoming messages to
@@ -56,13 +65,25 @@ class WebSocketProtocol(WebSocketServerProtocol):
                 self.client_addr = None
                 self.server_addr = None
 
+            try:
+                secure = bool(self.isSecure())
+            except Exception:
+                secure = False
+            self.client_scheme = asgi_websocket_scheme(
+                getattr(self, "client_scheme", None), secure=secure
+            )
+
             if self.server.proxy_forwarded_address_header:
-                self.client_addr, self.client_scheme = parse_x_forwarded_for(
+                self.client_addr, forwarded_scheme = parse_x_forwarded_for(
                     dict(self.clean_headers),
                     self.server.proxy_forwarded_address_header,
                     self.server.proxy_forwarded_port_header,
                     self.server.proxy_forwarded_proto_header,
                     self.client_addr,
+                    self.client_scheme,
+                )
+                self.client_scheme = asgi_websocket_scheme(
+                    forwarded_scheme, secure=secure
                 )
             # Decode websocket subprotocol options
             subprotocols = []
@@ -86,6 +107,7 @@ class WebSocketProtocol(WebSocketServerProtocol):
                     "client": self.client_addr,
                     "server": self.server_addr,
                     "subprotocols": subprotocols,
+                    "scheme": self.client_scheme,
                 },
             )
             if self.application_deferred is not None:
