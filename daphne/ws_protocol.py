@@ -192,7 +192,7 @@ class WebSocketProtocol(WebSocketServerProtocol):
             if self.state == self.STATE_CONNECTING:
                 self.serverReject()
             else:
-                self.serverClose(code=message.get("code", None))
+                self.serverClose(code=message.get("code"), reason=message.get("reason"))
         elif message["type"] == "websocket.send":
             if self.state == self.STATE_CONNECTING:
                 raise ValueError("Socket has not been accepted, so cannot send over it")
@@ -260,12 +260,12 @@ class WebSocketProtocol(WebSocketServerProtocol):
         else:
             self.sendMessage(content.encode("utf8"), binary)
 
-    def serverClose(self, code=None):
+    def serverClose(self, code=None, reason=None):
         """
         Server-side channel message to close the socket
         """
         code = 1000 if code is None else code
-        self.sendClose(code=code)
+        self.sendClose(code=code, reason=reason)
 
     ### Utils
 

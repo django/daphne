@@ -121,6 +121,25 @@ class TestWebsocket(DaphneTestCase):
             with self.assertRaises(RuntimeError):
                 self.websocket_handshake(test_app)
 
+    def test_close_frame(self):
+        for fields, code, reason in [
+            ({"code": 4001, "reason": "Going away 👋"}, 4001, "Going away 👋"),
+            ({"reason": "Goodbye"}, 1000, "Goodbye"),
+            ({"reason": None}, 1000, ""),
+            ({}, 1000, ""),
+        ]:
+            with self.subTest(fields=fields), DaphneTestingInstance() as test_app:
+                test_app.add_send_messages([{"type": "websocket.accept"}])
+                sock, _ = self.websocket_handshake(test_app)
+                with sock:
+                    test_app.add_send_messages([{"type": "websocket.close", **fields}])
+                    self.websocket_send_frame(sock, "close")
+                    opcode, length = self.receive_from_socket(sock, 2)
+                    self.assertEqual(opcode, 0x88)
+                    payload = self.receive_from_socket(sock, length)
+                    self.assertEqual(int.from_bytes(payload[:2], "big"), code)
+                    self.assertEqual(payload[2:].decode("utf-8"), reason)
+
     def test_subprotocols(self):
         """
         Tests that we can ask for subprotocols and then select one.
