@@ -2,6 +2,7 @@ import django
 import pytest
 from django.conf import settings
 from django.contrib.staticfiles.handlers import StaticFilesHandler
+from django.test import RequestFactory
 from django.test.utils import override_settings
 
 from daphne.checks import check_daphne_installed
@@ -43,3 +44,28 @@ def test_noasgi_staticfiles(debug, flags, serve_static):
             isinstance(command.get_handler(**options), StaticFilesHandler)
             is serve_static
         )
+
+
+@pytest.mark.parametrize(("debug", "flags"), [(True, []), (False, ["--insecure"])])
+def test_noasgi_serves_static_file(tmp_path, debug, flags):
+    content = b"static file contents"
+    (tmp_path / "sample.txt").write_bytes(content)
+    with override_settings(
+        DEBUG=debug, STATIC_URL="/static/", STATICFILES_DIRS=[tmp_path]
+    ):
+        command = Command()
+        parser = command.create_parser("manage.py", "runserver")
+        options = vars(parser.parse_args(["--noasgi", *flags]))
+        handler = command.get_handler(**options)
+        request = RequestFactory().get("/static/sample.txt")
+        statuses = []
+
+        def start_response(status, headers):
+            statuses.append(status)
+
+        response = handler(request.environ, start_response)
+        try:
+            assert statuses == ["200 OK"]
+            assert b"".join(response) == content
+        finally:
+            response.close()
