@@ -124,6 +124,13 @@ class CommandLineInterface:
             default=1024 * 1024,
         )
         self.parser.add_argument(
+            "--websocket-backend",
+            choices=["autobahn", "wsproto"],
+            help="The library handling WebSocket connections. "
+            "wsproto is experimental and requires daphne[wsproto].",
+            default="autobahn",
+        )
+        self.parser.add_argument(
             "--application-close-timeout",
             type=int,
             help="The number of seconds an ASGI application has to exit after client disconnect before it is killed",
@@ -293,6 +300,7 @@ class CommandLineInterface:
             websocket_handshake_timeout=args.websocket_connect_timeout,
             websocket_max_message_size=args.websocket_max_message_size,
             websocket_max_frame_size=args.websocket_max_frame_size,
+            websocket_backend=args.websocket_backend,
             application_close_timeout=args.application_close_timeout,
             action_logger=(
                 AccessLogGenerator(access_log_stream) if access_log_stream else None

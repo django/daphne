@@ -1,3 +1,10 @@
+Unreleased
+----------
+
+* Added an experimental WebSocket backend built on wsproto, selected with
+  ``--websocket-backend wsproto`` and installed with ``daphne[wsproto]``.
+  Autobahn remains the default.
+
 4.2.3 (2026-07-21)
 ------------------
 

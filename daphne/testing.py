@@ -16,6 +16,7 @@ class BaseDaphneTestingInstance:
     """
 
     startup_timeout = 2
+    websocket_backend = None
 
     def __init__(
         self,
@@ -54,6 +55,8 @@ class BaseDaphneTestingInstance:
             kwargs["websocket_max_message_size"] = self.websocket_max_message_size
         if self.websocket_max_frame_size is not None:
             kwargs["websocket_max_frame_size"] = self.websocket_max_frame_size
+        if self.websocket_backend:
+            kwargs["websocket_backend"] = self.websocket_backend
         # Start up process
         self.process = DaphneProcess(
             host=self.host,
