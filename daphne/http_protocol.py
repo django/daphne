@@ -127,6 +127,8 @@ class WebRequest(http.Request):
                     self.finish()
                 # Give it the raw query string
                 protocol._raw_query_string = self.query_string
+                # And the headers as received, for the wsproto backend
+                protocol._raw_headers = list(self.requestHeaders.getAllRawHeaders())
                 # Port across transport
                 transport, self.transport = self.transport, None
                 if isinstance(transport, ProtocolWrapper):

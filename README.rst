@@ -86,6 +86,33 @@ similar, HTTP/2 will only work if that proxy understands and passes through the
 connection correctly.
 
 
+WebSocket Backends
+------------------
+
+WebSocket connections are handled by `Autobahn
+<https://github.com/crossbario/autobahn-python>`_ by default. A backend built on
+`wsproto <https://github.com/python-hyper/wsproto>`_ is also available. It is
+experimental for now. To try it, install the extra and select it::
+
+    pip install -U 'daphne[wsproto]'
+    daphne --websocket-backend wsproto django_project.asgi:application
+
+If you start Daphne from Python, pass ``websocket_backend="wsproto"`` to
+``Server``. The ``runserver`` management command always uses Autobahn.
+
+The two backends follow the same ASGI behaviour, with these differences on the
+wire for ``wsproto``:
+
+* A handshake with an unsupported ``Sec-WebSocket-Version`` gets a
+  ``426 Upgrade Required`` response rather than ``400 Bad Request``.
+
+* A message over the size limits, or one which cannot be parsed, is answered with
+  a close frame (for instance code ``1009``) before the connection is dropped.
+
+* When the client closes without a close code, the application receives
+  ``1005`` in ``websocket.disconnect``.
+
+
 Root Path (SCRIPT_NAME)
 -----------------------
 

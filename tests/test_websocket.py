@@ -1,10 +1,11 @@
 import collections
 import time
+from unittest import mock
 from urllib import parse
 
 import http_strategies
 from http_base import DaphneTestCase, DaphneTestingInstance
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 
 from daphne.testing import BaseDaphneTestingInstance
 
@@ -158,7 +159,12 @@ class TestWebsocket(DaphneTestCase):
         request_params=http_strategies.query_params(),
         request_headers=http_strategies.headers(),
     )
-    @settings(max_examples=5, deadline=2000)
+    @settings(
+        max_examples=5,
+        deadline=2000,
+        # Also run by TestWebsocketWsproto, which inherits this method
+        suppress_health_check=[HealthCheck.differing_executors],
+    )
     def test_http_bits(self, request_path, request_params, request_headers):
         """
         Tests that various HTTP-level bits (query string params, path, headers)
@@ -193,7 +199,12 @@ class TestWebsocket(DaphneTestCase):
         self.assertEqual(scope["raw_path"], b"/foo%2Fbar")
 
     @given(daphne_path=http_strategies.http_path())
-    @settings(max_examples=5, deadline=2000)
+    @settings(
+        max_examples=5,
+        deadline=2000,
+        # Also run by TestWebsocketWsproto, which inherits this method
+        suppress_health_check=[HealthCheck.differing_executors],
+    )
     def test_root_path(self, *, daphne_path):
         """
         Tests root_path handling.
@@ -433,6 +444,19 @@ class TestHeaderValueInjection(DaphneTestCase):
                     response.startswith(b"HTTP/1.1 400"),
                     f"expected 400 for byte {byte!r}, got {response[:80]!r}",
                 )
+
+
+class TestWebsocketWsproto(TestWebsocket):
+    """
+    Runs the same tests against the wsproto backend.
+    """
+
+    def setUp(self):
+        patcher = mock.patch.object(
+            BaseDaphneTestingInstance, "websocket_backend", "wsproto"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 async def cancelling_application(scope, receive, send):

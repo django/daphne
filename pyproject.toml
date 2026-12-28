@@ -27,6 +27,7 @@ classifiers = [
 dependencies = ["asgiref>=3.5.2,<4", "autobahn>=22.4.2", "twisted[tls]>=22.4"]
 
 [project.optional-dependencies]
+wsproto = ["wsproto>=1.0"]
 tests = [
     "django",
     "hypothesis",
@@ -38,6 +39,7 @@ tests = [
     "flake8",
     "flake8-bugbear",
     "mypy",
+    "wsproto>=1.0",
 ]
 
 [project.urls]

@@ -67,6 +67,7 @@ class Server:
         application_close_timeout=10,
         ready_callable=None,
         server_name="daphne",
+        websocket_backend="autobahn",
     ):
         self.application = application
         self.endpoints = endpoints or []
@@ -92,6 +93,7 @@ class Server:
         self.abort_start = False
         self.ready_callable = ready_callable
         self.server_name = server_name
+        self.websocket_backend = websocket_backend
         # Check our construction is actually sensible
         if not self.endpoints:
             logger.error("No endpoints. This server will not listen on anything.")
@@ -102,14 +104,7 @@ class Server:
         self.connections = {}
         # Make the factory
         self.http_factory = HTTPFactory(self)
-        self.ws_factory = WebSocketFactory(self, server=self.server_name)
-        self.ws_factory.setProtocolOptions(
-            autoPingTimeout=self.ping_timeout,
-            allowNullOrigin=True,
-            openHandshakeTimeout=self.websocket_handshake_timeout,
-            maxMessagePayloadSize=self.websocket_max_message_size,
-            maxFramePayloadSize=self.websocket_max_frame_size,
-        )
+        self.ws_factory = self.build_websocket_factory()
         if self.verbosity <= 1:
             # Redirect the Twisted log to nowhere
             globalLogBeginner.beginLoggingTo(
@@ -153,6 +148,27 @@ class Server:
                 self.ready_callable()
             # Run the reactor
             reactor.run(installSignalHandlers=self.signal_handlers)
+
+    def build_websocket_factory(self):
+        """
+        Returns the factory for the selected WebSocket backend.
+        """
+        if self.websocket_backend == "wsproto":
+            # Imported here as wsproto is an optional dependency
+            from .ws_protocol_wsproto import WsprotoFactory
+
+            return WsprotoFactory(self)
+        if self.websocket_backend != "autobahn":
+            raise ValueError(f"Unknown WebSocket backend: {self.websocket_backend!r}")
+        factory = WebSocketFactory(self, server=self.server_name)
+        factory.setProtocolOptions(
+            autoPingTimeout=self.ping_timeout,
+            allowNullOrigin=True,
+            openHandshakeTimeout=self.websocket_handshake_timeout,
+            maxMessagePayloadSize=self.websocket_max_message_size,
+            maxFramePayloadSize=self.websocket_max_frame_size,
+        )
+        return factory
 
     def listen_success(self, port):
         """
