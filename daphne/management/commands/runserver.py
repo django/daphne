@@ -5,7 +5,10 @@ import sys
 
 from django.apps import apps
 from django.conf import settings
-from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
+from django.contrib.staticfiles.handlers import (
+    ASGIStaticFilesHandler,
+    StaticFilesHandler,
+)
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import CommandError
 from django.core.management.commands.runserver import Command as RunserverCommand
@@ -188,13 +191,22 @@ class Command(RunserverCommand):
         if static files should be served. Otherwise just returns the default
         handler.
         """
+        application = get_default_application()
+        if self._should_serve_static_files(options):
+            return ASGIStaticFilesHandler(application)
+        return application
+
+    def get_handler(self, *args, **options):
+        handler = super().get_handler(*args, **options)
+        if self._should_serve_static_files(options):
+            return StaticFilesHandler(handler)
+        return handler
+
+    def _should_serve_static_files(self, options):
         staticfiles_installed = apps.is_installed("django.contrib.staticfiles")
         use_static_handler = options.get("use_static_handler", staticfiles_installed)
         insecure_serving = options.get("insecure_serving", False)
-        if use_static_handler and (settings.DEBUG or insecure_serving):
-            return ASGIStaticFilesHandler(get_default_application())
-        else:
-            return get_default_application()
+        return use_static_handler and (settings.DEBUG or insecure_serving)
 
     def log_action(self, protocol, action, details):
         """
