@@ -69,3 +69,11 @@ def test_noasgi_serves_static_file(tmp_path, debug, flags):
             assert b"".join(response) == content
         finally:
             response.close()
+
+
+@override_settings(INSTALLED_APPS=["daphne.apps.DaphneConfig"], DEBUG=True)
+def test_noasgi_without_staticfiles():
+    command = Command()
+    parser = command.create_parser("manage.py", "runserver")
+    options = vars(parser.parse_args(["--noasgi"]))
+    assert not isinstance(command.get_handler(**options), StaticFilesHandler)
