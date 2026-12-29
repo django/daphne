@@ -97,6 +97,31 @@ class TestHTTPResponse(DaphneTestCase):
         self.assertEqual(response.status, 201)
         self.assertEqual(response.read(), b"chunk 1 chunk 2")
 
+    def test_content_length_with_chunked_transfer_encoding(self):
+        """
+        An application that sets both Content-Length and
+        Transfer-Encoding: chunked must not produce an unparseable
+        response: the Content-Length is dropped (RFC 9112 section 6.2)
+        and the body is sent chunked.
+        """
+        response = self.run_daphne_response(
+            [
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [
+                        (b"content-length", b"11"),
+                        (b"transfer-encoding", b"chunked"),
+                    ],
+                },
+                {"type": "http.response.body", "body": b"hello world"},
+            ]
+        )
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(response.getheader("Content-Length"))
+        self.assertEqual(response.getheader("Transfer-Encoding"), "chunked")
+        self.assertEqual(response.read(), b"hello world")
+
     @given(body=http_strategies.http_body())
     @settings(max_examples=5, deadline=5000)
     def test_body(self, body):

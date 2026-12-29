@@ -252,8 +252,20 @@ class WebRequest(http.Request):
                 )
             # Set HTTP status code
             self.setResponseCode(message["status"])
-            # Write headers
-            for header, value in message.get("headers", {}):
+            # Write headers. If the application set both Content-Length
+            # and a chunked Transfer-Encoding, drop the Content-Length:
+            # RFC 9112 section 6.2 forbids sending both, and keeping it
+            # stops Twisted from chunking the body, leaving clients
+            # expecting chunked framing with a raw body.
+            headers = message.get("headers", [])
+            chunked = any(
+                header.lower() == b"transfer-encoding"
+                and b"chunked" in [token.strip() for token in value.lower().split(b",")]
+                for header, value in headers
+            )
+            for header, value in headers:
+                if chunked and header.lower() == b"content-length":
+                    continue
                 self.responseHeaders.addRawHeader(header, value)
             if self.server.server_name and not self.responseHeaders.hasHeader("server"):
                 self.setHeader(b"server", self.server.server_name.encode())
