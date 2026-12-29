@@ -1,3 +1,11 @@
+Unreleased
+----------
+
+* Fixed unparseable HTTP/1.1 responses when an application set both
+  ``Content-Length`` and ``Transfer-Encoding: chunked``: the
+  ``Content-Length`` header is now dropped, per RFC 9112 section 6.2,
+  and the body is sent chunked.
+
 4.2.3 (2026-07-21)
 ------------------
 
