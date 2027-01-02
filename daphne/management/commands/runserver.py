@@ -203,24 +203,16 @@ class Command(RunserverCommand):
         # HTTP requests
         if protocol == "http" and action == "complete":
             msg = "HTTP %(method)s %(path)s %(status)s [%(time_taken).2f, %(client)s]"
+            status = details["status"]
+            extra = {"status_code": status}
 
-            # Utilize terminal colors, if available
-            if 200 <= details["status"] < 300:
-                # Put 2XX first, since it should be the common case
-                logger.info(self.style.HTTP_SUCCESS(msg), details)
-            elif 100 <= details["status"] < 200:
-                logger.info(self.style.HTTP_INFO(msg), details)
-            elif details["status"] == 304:
-                logger.info(self.style.HTTP_NOT_MODIFIED(msg), details)
-            elif 300 <= details["status"] < 400:
-                logger.info(self.style.HTTP_REDIRECT(msg), details)
-            elif details["status"] == 404:
-                logger.warning(self.style.HTTP_NOT_FOUND(msg), details)
-            elif 400 <= details["status"] < 500:
-                logger.warning(self.style.HTTP_BAD_REQUEST(msg), details)
+            if 100 <= status < 400:
+                logger.info(msg, details, extra=extra)
+            elif 400 <= status < 500:
+                logger.warning(msg, details, extra=extra)
             else:
                 # Any 5XX, or any other response
-                logger.error(self.style.HTTP_SERVER_ERROR(msg), details)
+                logger.error(msg, details, extra=extra)
 
         # Websocket requests
         elif protocol == "websocket" and action == "connected":
